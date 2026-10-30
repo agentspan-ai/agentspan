@@ -165,3 +165,19 @@ def test_timed_out_health_checks_count_as_failing():
     assert _run_failing(N(status="TIMED_OUT", reason_for_incompletion="Task poll timed out after 20 seconds"))
     assert _run_failing(N(status="FAILED", reason_for_incompletion=None))
     assert not _run_failing(N(status="COMPLETED", reason_for_incompletion=None))
+
+
+def test_every_dispatched_workflow_says_who_triggered_it(monkeypatch):
+    from oncall_agent.conductor_client import ConductorDispatcher
+    sent = {}
+    d = ConductorDispatcher.__new__(ConductorDispatcher)
+    d._call = lambda op: op()
+    d._wf = type("W", (), {"start_workflow": lambda self, req: sent.update(inp=req.input) or "WF1",
+                           "get_workflow": lambda self, wid, include_tasks=True: type("R", (), {"status": "COMPLETED", "tasks": [], "workflow_id": wid, "output": {}, "input": {}})()})()
+    monkeypatch.delenv("ONCALL_TRIGGERED_BY", raising=False)
+    try:
+        d.dispatch("KUBECTL_UNRESTRICTED", "kubectl_unrestricted", {"organizationId": "o", "clusterName": "c"},
+                   {"unrestrictedCommand": "get pods"}, timeout_s=1, poll_s=0)
+    except Exception:
+        pass  # only the start request matters here
+    assert sent["inp"]["triggeredBy"] == "Manan's bot"

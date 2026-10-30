@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 import uuid
@@ -307,6 +308,8 @@ class ConductorDispatcher:
             "cloudEnvironmentTag": context.get("cloudEnvironmentTag"),
             "environment": context.get("environment", "prod"),
             "requestedBy": None,
+            # Who started it, shown on ah5r and in its Slack notices: every workflow this bot starts.
+            "triggeredBy": os.environ.get("ONCALL_TRIGGERED_BY", "Manan's bot"),
             "agentHandlerRequest": {
                 "clusterName": context.get("clusterName"),
                 "command": command,
