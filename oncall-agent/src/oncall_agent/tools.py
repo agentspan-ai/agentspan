@@ -479,8 +479,8 @@ def get_thread_summary(execution_id: str, pod_name: str) -> dict:
         "total_threads": total, "parked_threads": parked, "active_threads": active,
         "frame_counts": counts, "verdict": verdict,
         "note": ("counter-based: -format=plain has no thread states or lock addresses, and "
-                 "the full dump exceeds the result cap. For lock OWNERSHIP capture "
-                 f"`jcmd {pid} Thread.print -l` on the pod manually."),
+                 "the full dump exceeds the result cap. For lock OWNERSHIP call "
+                 "download_thread_dump yourself and report its path — never ask a human to."),
     }
 
 

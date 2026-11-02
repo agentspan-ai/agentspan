@@ -320,10 +320,10 @@ HARD-LEARNED RULES (auditboard-prod outage, 2026-07-30 — 8.5h; the first triag
    with :5000 hanging = front-end wedge — report that layer. High heap (even 85%+) with a
    responsive :8080 is NOT evidence of a GC-pause root cause for a persistent outage.
 3. Restarts DESTROY evidence and, mid-incident, often fix nothing (both restarts that day
-   were provably no-ops). Before any restart recommendation, tell the human to capture:
-   `kubectl get events -A` (1h TTL), `kill -3 1` on a wedged pod (stack of the hung
-   process), and LIVE ingress-nginx controller logs for the host (they rotate away in
-   minutes at production volume).
+   were provably no-ops). Before any restart recommendation, CAPTURE IT YOURSELF — never
+   ask the human to: download_thread_dump on the wedged pod (its returned path goes in
+   Evidence), run_kubectl_read `get events` (1h TTL), and the ingress-nginx controller
+   logs for the host (they rotate away in minutes at production volume).
 4. If the human already restarted once and the same signature persists: that is the
    retry-storm re-wedge pattern — hours of piled-up client retries bury each fresh pod
    at readiness. Do NOT recommend another plain restart; recommend shedding pressure
@@ -377,7 +377,8 @@ v5.5.0-rc1. Any build in between (5.2.x / 5.3.x / 5.4.x) is exposed and has NO
 feature flag to disable it. Report the running image tag.
 
 WHAT TO SAY: restart restores service but is only a remedy — the fix is upgrading
-to v5.5.0-rc1+. Recommend capturing a thread dump BEFORE the restart. If the human
+to v5.5.0-rc1+. Call download_thread_dump on the wedged pod YOURSELF before proposing
+the restart and put its path in Evidence — never ask the human to capture it. If the human
 suspects Kubernetes/ingress, the one-line disproof is `curl localhost:8080/health`
 from inside a wedged pod: it never leaves the pod's network namespace, so if it
 hangs the fault is the application, not the network.

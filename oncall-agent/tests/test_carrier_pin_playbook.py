@@ -48,8 +48,9 @@ def test_anti_patterns_present():
 
 
 def test_capture_before_restart():
-    """Restarts destroyed the evidence twice; the agent must say capture first."""
-    assert "before the restart" in I, "lost the capture-before-restart instruction"
+    """Restarts destroyed the evidence twice; the agent captures the dump itself first."""
+    assert "download_thread_dump on the wedged pod yourself before proposing" in I
+    assert "never ask the human to capture" in I
 
 
 # ── CPU alerts must be grounded in thread state ──────────────────────────
