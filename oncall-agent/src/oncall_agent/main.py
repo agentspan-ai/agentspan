@@ -9,6 +9,8 @@ Modes:
 from __future__ import annotations
 
 import argparse
+import faulthandler
+import signal
 import sys
 
 from .config import Config
@@ -34,6 +36,7 @@ def triage_once(execution_id: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    faulthandler.register(signal.SIGUSR1)  # `kill -USR1 <pid>` dumps every thread's stack when it hangs
 
     # Direct triage of a single execution id — no Slack needed.
     if argv and argv[0] == "triage":
