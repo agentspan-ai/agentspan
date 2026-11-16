@@ -48,6 +48,11 @@ class Router:
                 return key, inc
         return None
 
+    def latest_for_cluster(self, cluster: str | None) -> dict | None:
+        """The cluster's newest incident thread, open or not — for pointing a duplicate page at it."""
+        incs = [i for i in self.state["incidents_open"].values() if cluster and i.get("cluster") == cluster]
+        return max(incs, key=lambda i: i.get("after", 0)) if incs else None
+
     def on_alert(self, channel: str, msg: dict, alert) -> str:
         """Start an incident for this alert, or attach it to the cluster's open one."""
         ts = msg["ts"]

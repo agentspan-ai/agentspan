@@ -386,9 +386,14 @@ def _poll_channel(cfg: Config, slack: SlackClient, runtime: AgentRuntime, agent,
         # person pasting an execution link into the channel must not.
         from_bot = bool(msg.get("bot_id") or msg.get("subtype") == "bot_message")
         alert = parse_alert(message_text(msg)) if from_bot else None
-        pd_resolved = (msg.get("metadata") or {}).get("event_type") == "incident_resolved" \
-            or (msg.get("text") or "").startswith(":large_green_circle:")
+        # PagerDuty edits the page itself to resolved: an edited page read late is still a page
+        # (2026-11-16: every page that cleared before a poll was skipped).
+        pd_resolved = not msg.get("edited") and (
+            (msg.get("metadata") or {}).get("event_type") == "incident_resolved"
+            or (msg.get("text") or "").startswith(":large_green_circle:"))
+        pd_page = False
         if not alert and from_bot and not pd_resolved and (cluster := pagerduty_cluster(message_text(msg))):
+            pd_page = True
             from .tools import _disp
             exec_id = _disp().latest_failed_health_check(cluster, int(float(ts) * 1000))
             if exec_id:
@@ -437,6 +442,11 @@ def _poll_channel(cfg: Config, slack: SlackClient, runtime: AgentRuntime, agent,
                     f"{now - last:.0f}s" if last is not None else "none",
                     channel, alert.execution_id,
                 )
+                # A page is what on-call reads: point it at the thread that has the investigation.
+                inc = router.latest_for_cluster(sig_cluster) if (pd_page and router is not None) else None
+                if inc:
+                    slack.post_reply(channel, ts, ":mag: Investigated in the health-check thread: "
+                                     + (router._permalink(inc["channel"], inc["thread_ts"]) or ""))
                 processed.add(ts)
                 ch_state["processed"] = list(processed)[-500:]
                 ch_state["last_ts"] = ts

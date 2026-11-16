@@ -185,3 +185,11 @@ def test_tasks_left_running_by_a_dead_listener_are_retried(monkeypatch):
     assert calls == [{"workflowInstanceId": "W1", "taskId": "T1", "status": "FAILED",
                       "reasonForIncompletion": "listener restarted while this task ran; retrying"}]
     assert all(t["retryCount"] == 1 for t in incident.TASK_DEFS)
+
+
+def test_latest_for_cluster_returns_the_newest_thread(monkeypatch):
+    server, slack, state = Server(), Slack(), {}
+    r = _router(monkeypatch, slack, server, state)
+    r.on_alert("C", {"ts": "100.0", "text": "a"}, SimpleNamespace(execution_id="E1", cluster="c1"))
+    r.on_alert("C", {"ts": f"{time.time():.1f}", "text": "b"}, SimpleNamespace(execution_id="E2", cluster="c1"))
+    assert r.latest_for_cluster("c1")["thread_ts"] != "100.0" and r.latest_for_cluster("c2") is None
