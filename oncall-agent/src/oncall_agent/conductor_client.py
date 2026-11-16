@@ -226,9 +226,13 @@ class ConductorDispatcher:
 
     def runs_after(self, cluster_id: str, at_ms: int, n: int = 6) -> list[dict]:
         """The next ``n`` health checks after the alert: did it recover or keep failing?"""
+        # The server caps the window at now and 400s when it starts in the future (a fresh alert).
+        lo, hi = at_ms + 60_000, min(at_ms + 7_200_000, int(time.time() * 1000))
+        if lo >= hi:
+            return []
         result = self._call(lambda: self._wf.search(
             start=0, size=50, free_text=cluster_id,
-            query=f"workflowType IN (health_check) AND startTime>{at_ms + 60_000} AND startTime<{at_ms + 7_200_000}",
+            query=f"workflowType IN (health_check) AND startTime>{lo} AND startTime<{hi}",
         ))
         runs = sorted(getattr(result, "results", None) or [],
                       key=lambda r: _epoch_ms(getattr(r, "start_time", None)) or 0)[:n]

@@ -1,3 +1,4 @@
+import time
 from types import SimpleNamespace
 
 from oncall_agent import incident, router as router_mod
@@ -71,11 +72,21 @@ def test_new_alert_starts_a_workflow_and_a_second_one_joins_it(monkeypatch):
     server, slack, state = Server(), Slack(), {}
     r = _router(monkeypatch, slack, server, state)
     a = SimpleNamespace(execution_id="E1", cluster="c1")
-    wid = r.on_alert("C", {"ts": "100.0", "text": "alert"}, a)
-    assert server.started[0]["correlationId"] == "C:100.0" and server.started[0]["input"]["cluster"] == "c1"
-    again = r.on_alert("C", {"ts": "200.0", "text": "alert again"}, SimpleNamespace(execution_id="E2", cluster="c1"))
+    t0 = f"{time.time() - 600:.1f}"
+    wid = r.on_alert("C", {"ts": t0, "text": "alert"}, a)
+    assert server.started[0]["correlationId"] == f"C:{t0}" and server.started[0]["input"]["cluster"] == "c1"
+    again = r.on_alert("C", {"ts": f"{time.time():.1f}", "text": "alert again"}, SimpleNamespace(execution_id="E2", cluster="c1"))
     assert again == wid and len(server.started) == 1
-    assert state["outbox"]["C:100.0"][0]["kind"] == "firing" and slack.posts == []  # repeats are silent
+    assert state["outbox"][f"C:{t0}"][0]["kind"] == "firing" and slack.posts == []  # repeats are silent
+
+
+def test_alert_after_a_stale_incident_starts_its_own(monkeypatch):
+    server, slack, state = Server(), Slack(), {}
+    r = _router(monkeypatch, slack, server, state)
+    old = f"{time.time() - router_mod.ATTACH_MAX_AGE_S - 60:.1f}"
+    r.on_alert("C", {"ts": old, "text": "alert"}, SimpleNamespace(execution_id="E1", cluster="c1"))
+    r.on_alert("C", {"ts": f"{time.time():.1f}", "text": "alert"}, SimpleNamespace(execution_id="E2", cluster="c1"))
+    assert len(server.started) == 2  # a days-old thread must not swallow a new alert
 
 
 def test_replies_wait_in_the_outbox_until_the_workflow_is_waiting(monkeypatch):

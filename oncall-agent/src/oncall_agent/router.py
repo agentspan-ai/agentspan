@@ -25,6 +25,7 @@ from .alert import message_text
 log = logging.getLogger(__name__)
 
 THREADS_PER_POLL = 20  # Slack conversations.replies budget per minute
+ATTACH_MAX_AGE_S = 2 * 3600  # a firing joins an open incident only this long after it started
 
 
 class Router:
@@ -40,6 +41,9 @@ class Router:
         if not cluster:
             return None
         for key, inc in self.state["incidents_open"].items():
+            # A days-old thread is a different incident: attaching to it hid new alerts (2026-11-16).
+            if time.time() - inc.get("after", 0) > ATTACH_MAX_AGE_S:
+                continue
             if inc.get("cluster") == cluster and self._running(inc["workflow_id"]):
                 return key, inc
         return None
