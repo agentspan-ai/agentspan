@@ -13,7 +13,8 @@ def test_classify_replies():
     assert classify("resolved", BOT) == {"kind": "close"}
     assert classify("correct", BOT)["kind"] == "feedback"
     assert classify("cause: cold image pull", BOT) == {"kind": "feedback", "meaning": {"cause": "cold image pull"}}
-    assert classify("did you check the deciderQueue size?", BOT) == {"kind": "question"}
+    assert classify(f"<@{BOT}> did you check the deciderQueue size?", BOT) == {"kind": "question"}
+    assert classify("did you check the deciderQueue size?", BOT) is None  # untagged: people talking
     assert classify("ok thanks", BOT) is None
 
 
@@ -91,7 +92,7 @@ def test_alert_after_a_stale_incident_starts_its_own(monkeypatch):
 
 def test_replies_wait_in_the_outbox_until_the_workflow_is_waiting(monkeypatch):
     server = Server()
-    slack = Slack([{"ts": "150.0", "user": "U1", "text": "why workers?"},
+    slack = Slack([{"ts": "150.0", "user": "U1", "text": f"<@{BOT}> why workers?"},
                    {"ts": "151.0", "bot_id": "B", "text": "*Answer*: ..."},
                    {"ts": "152.0", "user": "U1", "text": "correct"}])
     state = {}
@@ -161,7 +162,7 @@ def test_handle_feedback_is_recorded(tmp_path, monkeypatch):
     w.handle({"incident": INC, "event": {"kind": "feedback", "user": "U1", "ts": "1",
                                          "meaning": {"verdict": "correct"}}, "pending": ""})
     assert '"verdict": "correct"' in (tmp_path / "feedback.jsonl").read_text()
-    assert "Noted" in slack.posts[-1]
+    assert slack.posts == []  # recorded silently: no reply to an untagged message
 
 
 def test_tasks_left_running_by_a_dead_listener_are_retried(monkeypatch):

@@ -30,16 +30,14 @@ def test_parse_feedback_words():
     assert feedback.parse("looking into it") is None
 
 
-def test_questions_need_a_mention_or_question_mark_and_are_not_decisions():
+def test_only_a_mention_is_a_question():
     assert feedback.is_question(f"<@{BOT}> why not the conductor pods?", BOT)
-    assert feedback.is_question("? which pod holds the connections", BOT)
+    assert feedback.is_question(f"<@{BOT}> can you investigate this further", BOT)
     assert not feedback.is_question("approve", BOT)
-    # how people actually ask (seen live 2026-10-29)
-    assert feedback.is_question("are you sur ethere are 967k running workflows?", BOT)
-    assert feedback.is_question("can you investigate this further", BOT)
-    assert feedback.is_question("why is this happening", BOT)
-    assert not feedback.is_question("correct", BOT) and not feedback.is_question("cause: node upgrade", BOT)
-    assert not feedback.is_question("ok thanks", BOT)
+    # people talking to each other in the thread (seen live 2026-11-23)
+    assert not feedback.is_question("are you making changes? or is it just Akshay on his own?", BOT)
+    assert not feedback.is_question("can you investigate this further", BOT)
+    assert not feedback.is_question("correct", BOT) and not feedback.is_question("ok thanks", BOT)
 
 
 def test_collect_records_feedback_and_queues_questions_once(tmp_path):
@@ -58,7 +56,7 @@ def test_collect_records_feedback_and_queues_questions_once(tmp_path):
     assert rows[0]["cause"] == "workers leak" and "verdict" not in rows[0]
     assert rows[1]["question"].endswith("which pod?")
     assert [q["text"] for q in state["questions"]] == [f"<@{BOT}> which pod?"]
-    assert len(slack.posts) == 1  # only the feedback is acknowledged; the question gets an answer
+    assert slack.posts == []  # feedback is recorded silently; the question gets an answer later
 
 
 def test_watch_expires(tmp_path):

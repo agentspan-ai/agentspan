@@ -70,19 +70,14 @@ def watch(state: dict, channel: str, thread_ts: str, alert_execution: str, clust
 _DECISION = re.compile(r"^(approve|approved|reject|rejected)\b", re.I)
 
 
-_ASK = re.compile(r"^(can|could|would|will|please|pls|why|what|how|where|when|which|who|is|are|was|were|"
-                  r"do|does|did|should|check|investigate|dig|explain|show|look|find|verify|confirm|tell)\b", re.I)
-
 
 def is_question(text: str, bot_user_id: str | None) -> bool:
-    """A reply addressed to the agent in its own alert thread: it asks something ('?' anywhere),
-    reads as a request ('can you…', 'why…', 'investigate…'), or @-mentions the bot. Approvals and
-    feedback words are not questions. (The first rule — must START with '?' — missed every real
-    question people typed, seen live 2026-10-29.)"""
+    """A reply that @-mentions the bot. Untagged replies are people talking to each other
+    (2026-11-23: the agent answered every message in a thread, none of which tagged it)."""
     t = (text or "").strip()
     if not t or _DECISION.match(t) or parse(t):
         return False
-    return "?" in t or bool(_ASK.match(t)) or bool(bot_user_id and f"<@{bot_user_id}>" in t)
+    return bool(bot_user_id and f"<@{bot_user_id}>" in t)
 
 
 def collect(slack, state: dict, store: Path, save, bot_user_id: str | None = None) -> int:
@@ -120,11 +115,6 @@ def collect(slack, state: dict, store: Path, save, bot_user_id: str | None = Non
                                                 "cluster": w["cluster"], "by": m.get("user"), "msg_ts": ts,
                                                 **meaning})
             found += 1
-            try:
-                slack.post_reply(w["channel"], thread_ts,
-                                 ":memo: Noted — this incident becomes an eval case for the agent.")
-            except Exception:
-                log.exception("feedback ack failed")
     if found or watched:
         save()
     return found

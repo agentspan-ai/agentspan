@@ -218,7 +218,6 @@ class IncidentWorkers:
             feedback._append(store / "feedback.jsonl", {
                 "at": time.time(), "alert_execution": inc["alert_execution"], "cluster": inc.get("cluster"),
                 "by": ev.get("user"), "msg_ts": ev.get("ts"), **(ev.get("meaning") or {})})
-            self.slack.post_reply(ch, th, ":memo: Noted — this incident becomes an eval case for the agent.")
             return {"open": True, "pending": pending}
         if kind == "question":
             return self._answer(inc, ev, pending)
