@@ -706,6 +706,29 @@ def run_once(cfg: Config, slack: SlackClient, runtime: AgentRuntime, agent) -> i
     return handled
 
 
+def _queued(server_url: str, task_types) -> dict:
+    try:
+        r = requests.get(f"{(server_url or '').rstrip('/')}/tasks/queue/sizes",
+                         params=[("taskType", t) for t in task_types], timeout=8)
+        return r.json() if r.ok else {}
+    except Exception:
+        return {}
+
+
+def _tool_workers_alive(cfg: Config) -> bool:
+    """False only if workers seen polling in this process have gone silent, twice 15s apart
+    (one stale reading right after a laptop wakes is not a death)."""
+    if evaluate(_poll_ages(cfg.agentspan_server_url, CRITICAL_TASK_TYPES),
+                queued=_queued(cfg.agentspan_server_url, CRITICAL_TASK_TYPES))["ok"]:
+        return True
+    time.sleep(15)
+    health = evaluate(_poll_ages(cfg.agentspan_server_url, CRITICAL_TASK_TYPES),
+                      queued=_queued(cfg.agentspan_server_url, CRITICAL_TASK_TYPES))
+    if not health["ok"]:
+        log.error(health["reason"])
+    return health["ok"]
+
+
 def run(cfg: Config | None = None, loop: bool = False, interval: int | None = None) -> None:
     cfg = cfg or Config.from_env()
     logging.basicConfig(level=logging.INFO)
@@ -736,6 +759,11 @@ def run(cfg: Config | None = None, loop: bool = False, interval: int | None = No
             log.info("handled %d alert(s)", run_once(cfg, slack, runtime, agent))
             return
         while True:
+            if cfg.mode == "workflow" and not _tool_workers_alive(cfg):
+                # Dead SDK worker threads never come back on their own; every triage would
+                # wait out its deadline. Exit so scripts/listener.sh starts a fresh process.
+                log.error("tool workers stopped polling — exiting for restart")
+                os._exit(3)
             try:
                 handled = run_once(cfg, slack, runtime, agent)
                 if handled:

@@ -107,3 +107,10 @@ def test_partial_death_is_caught_per_task_type():
     r = evaluate({"get_incident_details": 0.1, "get_alert_recurrence": 9999.0})
     assert r["ok"] is False
     assert [s["task_type"] for s in r["stale"]] == ["get_alert_recurrence"]
+
+
+def test_never_polled_with_queued_tasks_is_dead():
+    reset_seen_healthy()
+    h = evaluate({"get_incident_details": 44748.0, "get_alert_recurrence": 44748.0},
+                 queued={"get_incident_details": 3})
+    assert not h["ok"] and h["stale"][0]["task_type"] == "get_incident_details"

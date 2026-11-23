@@ -39,7 +39,8 @@ def reset_seen_healthy() -> None:
 
 
 def evaluate(poll_ages_s: dict[str, float | None], *, stale_after_s: int = STALE_AFTER_S,
-             required: tuple[str, ...] = CRITICAL_TASK_TYPES) -> dict:
+             required: tuple[str, ...] = CRITICAL_TASK_TYPES,
+             queued: dict[str, int] | None = None) -> dict:
     """Decide whether a triage can usefully run.
 
     ``poll_ages_s`` maps task type -> seconds since last poll, or None when the server
@@ -53,9 +54,10 @@ def evaluate(poll_ages_s: dict[str, float | None], *, stale_after_s: int = STALE
         if fresh:
             _seen_healthy.add(task_type)
             healthy.append(task_type)
-        elif task_type not in _seen_healthy:
+        elif task_type not in _seen_healthy and not (queued or {}).get(task_type):
             # Never yet polled in this process — cold start, not a death. Let the
-            # triage through; runtime.run() is what spawns the worker.
+            # triage through; runtime.run() is what spawns the worker. Tasks already
+            # waiting in the queue mean the worker was spawned and died before polling.
             warming.append(task_type)
         elif age == "missing" or age is None:
             dead.append(task_type)
